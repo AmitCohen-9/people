@@ -232,6 +232,7 @@ const ICONS={
   heart:'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
   send:'<path d="M12 19V5M6 11l6-6 6 6"/>',
   wave:'<path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V5a1.5 1.5 0 0 1 3 0v5M13 10V6a1.5 1.5 0 0 1 3 0v6M16 11a1.5 1.5 0 0 1 3 0v2a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.4-1.8L7 13.5"/>',
+  book:'<path d="M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5z"/><circle cx="11.8" cy="10" r="2.5"/><path d="M8 16.5a4 4 0 0 1 7.6 0M3 8h3M3 12h3M3 16h3"/>',
   db:'<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
 };
 const I=(n,s=20,w=1.9)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
@@ -370,14 +371,14 @@ function peopleList(){
   let ps=[...S.people].sort((a,b)=>a.name.localeCompare(b.name));
   if(filterTag)ps=ps.filter(p=>(p.tags||[]).includes(filterTag));
   if(query.trim())ps=ps.filter(p=>matches(p,query.trim()));
-  if(!S.people.length)return empty('users','Your people live here','Add someone, or just start jotting. New names become people automatically.',`<button class="pill primary" data-act="addperson">${I('plus',18,2.4)} Add person</button>`);
+  if(!S.people.length)return empty('users','Your people live here','Add someone, or just start jotting. New names become people automatically.',`<button class="pill primary" data-act="addperson">${I('plus',18,2.4)} Add person</button> <button class="pill glass" style="margin-top:8px" data-act="contacts">${I('book',18,2)} Import from Contacts</button>`);
   if(!ps.length)return`<div class="card"><div class="soft" style="text-align:center">No one matches “${esc(query||filterTag)}”.</div></div>`;
   return`<div class="card">${ps.map(p=>`<a class="row" href="#p/${p.id}">${avatar(p)}<div class="grow"><div class="ell" dir="auto" style="font-weight:550">${esc(p.name)}</div><div class="mut ell" dir="auto">${esc(hintFor(p))}</div></div><span style="color:var(--mut2)">›</span></a>`).join('')}</div>`;
 }
 function allTags(){return[...new Set(S.people.flatMap(p=>p.tags||[]))].sort()}
 function vPeople(){
   const tags=allTags();
-  return`<div class="top"><h1 style="margin-bottom:10px">People</h1><button class="gbtn glass" data-act="addperson" aria-label="Add person">${I('plus',22,2.2)}</button></div>
+  return`<div class="top"><h1 style="margin-bottom:10px">People</h1><span style="display:flex;gap:8px"><button class="gbtn glass" data-act="contacts" aria-label="Import from Contacts">${I('book',21,2)}</button><button class="gbtn glass" data-act="addperson" aria-label="Add person">${I('plus',22,2.2)}</button></span></div>
   <label class="search glass">${I('search',18)}<input id="q" type="search" dir="auto" placeholder="Search names, facts, memories" value="${esc(query)}"></label>
   ${tags.length?`<div style="margin:0 0 8px">${tags.map(t=>`<span class="chip${filterTag===t?' on':''}" data-act="tag" data-t="${esc(t)}">${esc(t)}</span>`).join('')}</div>`:''}
   <div id="plist">${peopleList()}</div>`;
@@ -439,6 +440,7 @@ function vSettings(){
   const row=(icon,tint,title,sub,btn)=>`<div class="row"><span class="si" style="--tint:${tint}">${I(icon,17,2.1)}</span><div class="grow">${title}<div class="mut">${sub}</div></div>${btn}</div>`;
   return`<h1>Settings</h1>
   <div class="card">${row('up','#0a7aff','Export backup','Everything, photos included. Also how you move data between iPhone and Mac.','<button class="pill glass" style="padding:7px 14px;font-size:14px" data-act="export">Export</button>')}
+  ${row('book','#ff9f0a','Import from Contacts','Names, birthdays, addresses, phones and photos from your iPhone.','<button class="pill glass" style="padding:7px 14px;font-size:14px" data-act="contacts">Import</button>')}
   ${row('down','#34c759','Import backup','Replaces what’s on this device.','<button class="pill glass" style="padding:7px 14px;font-size:14px" data-act="import">Import</button>')}</div>
   <div class="card">${row('cal','#ff2d55','Add to Calendar','Birthdays and dates with a 9:00 reminder on the day, as real phone notifications.','<button class="pill glass" style="padding:7px 14px;font-size:14px" data-act="ics">Export</button>')}</div>
   <div class="card">${row('db','#8e8e93',`${n} people · ${m} memories · ${S.items.length} notes`,'Stored only on this device.','')}
@@ -549,6 +551,104 @@ function choosePerson(title,then){
     onSave:async v=>{if(v.p)return then(v.p);if(v.n){const p={id:uid(),name:v.n,nick:'',tags:[],facts:[],catchUpDays:0,lastContact:null,photo:null,created:todayISO()};await put('people',p);return then(p.id)}return'Pick someone or type a name'}});
 }
 
+/* ---------- import from iPhone Contacts (vCard files + Contact Picker) ---------- */
+function decodeQP(s){const bytes=[];s=s.replace(/=\r?\n/g,'');for(let i=0;i<s.length;i++){if(s[i]==='='&&/^[0-9A-F]{2}$/i.test(s.substr(i+1,2))){bytes.push(parseInt(s.substr(i+1,2),16));i+=2}else bytes.push(s.charCodeAt(i))}return new TextDecoder().decode(new Uint8Array(bytes))}
+function vBday(v,params){const m=v.trim().match(/^(\d{4}|--)-?(\d{2})-?(\d{2})/);if(!m)return null;let y=m[1]==='--'?null:+m[1];if(y===1604||/X-APPLE-OMIT-YEAR/i.test(params))y=null;const d=+m[3],mo=+m[2];return d&&mo?{d,m:mo,y}:null}
+const RELMAP=[[/spouse|partner|husband|wife|boyfriend|girlfriend/i,'Partner'],[/child|son|daughter/i,'Kids'],[/mother|father|parent|mom|dad/i,'Parents'],[/brother|sister|sibling/i,'Siblings'],[/friend/i,'Friends'],[/assistant|manager/i,'Work contacts']];
+function parseVCF(text){
+  const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');const out=[];let c=null;
+  const un=s=>(s||'').replace(/\\n/gi,'\n').replace(/\\([,;:\\])/g,'$1').trim();
+  for(const line of lines){
+    if(/^BEGIN:VCARD/i.test(line)){c={tel:[],email:[],adr:[],items:{},facts:[]};continue}
+    if(/^END:VCARD/i.test(line)){if(c){vFinish(c);if(c.name)out.push(c)}c=null;continue}
+    if(!c)continue;const ci=line.indexOf(':');if(ci<0)continue;
+    let key=line.slice(0,ci),val=line.slice(ci+1),group=null;
+    const g=key.match(/^([^.;]+)\.(.+)$/);if(g){group=g[1];key=g[2]}
+    const[nm,...ps]=key.split(';');const N=nm.toUpperCase(),PR=ps.join(';');
+    if(/QUOTED-PRINTABLE/i.test(PR))val=decodeQP(val);
+    const it=group?(c.items[group]=c.items[group]||{}):{};
+    switch(N){
+      case'FN':c.fn=un(val);break;
+      case'N':{const p=val.split(';').map(un);c.n=[p[1],p[2],p[0]].filter(Boolean).join(' ');break}
+      case'NICKNAME':c.nick=un(val);break;
+      case'BDAY':c.bday=vBday(val,PR);break;
+      case'ADR':{const p=val.split(';').map(un);const a=[p[2],p[3],p[4],p[6]].filter(Boolean).join(', ').replace(/\n/g,', ');if(a)c.adr.push(a);break}
+      case'TEL':if(un(val))c.tel.push(un(val));break;
+      case'EMAIL':if(un(val))c.email.push(un(val));break;
+      case'ORG':c.org=un(val.split(';')[0]);break;
+      case'TITLE':c.title=un(val);break;
+      case'NOTE':c.note=un(val);break;
+      case'PHOTO':{const v=val.trim();if(/^data:image/i.test(v))c.photo=v;else if(/ENCODING=B|BASE64/i.test(PR)&&v){const t=(PR.match(/TYPE=([A-Z]+)/i)||[])[1]||'jpeg';c.photo=`data:image/${t.toLowerCase()};base64,${v}`}break}
+      case'X-ABRELATEDNAMES':it.rel=un(val);break;
+      case'X-ABDATE':it.date=vBday(val,PR);break;
+      case'X-ABLABEL':it.label=un(val).replace(/^_\$!<|>!\$_$/g,'');break;
+    }
+  }
+  return out;
+}
+function vFinish(c){
+  c.name=(c.fn||c.n||'').trim();
+  if(c.tel.length)c.facts.push(['Phone',c.tel.slice(0,2).join(', ')]);
+  if(c.email.length)c.facts.push(['Email',c.email[0]]);
+  c.adr.forEach(a=>c.facts.push(['Address',a]));
+  const work=[c.title,c.org].filter(Boolean).join(' at ');if(work)c.facts.push(['Work',work]);
+  for(const it of Object.values(c.items)){
+    if(it.rel){const k=(RELMAP.find(([re])=>re.test(it.label||''))||[0,'Related'])[1];c.facts.push([k,it.rel])}
+    if(it.date&&/anniversary/i.test(it.label||''))c.facts.push(['Anniversary',bdayStr(it.date)]);
+  }
+  if(c.note)c.facts.push(['Notes',c.note.slice(0,300)]);
+}
+function contactSummary(c){return[c.bday?'🎂 '+bdayStr(c.bday):'',...c.facts.filter(([k])=>k!=='Notes').map(([k,v])=>k==='Address'?'📍 '+v.split(',').slice(-2)[0].trim():k==='Phone'?'☎︎':k==='Email'?'✉︎':k==='Partner'||k==='Kids'?k.toLowerCase()+': '+v:''),c.photo?'photo':''].filter(Boolean).join(' · ')||'Name only'}
+const byName=n=>S.people.find(p=>p.name.trim().toLowerCase()===n.trim().toLowerCase());
+async function importContact(c,group){
+  let p=byName(c.name);const isNew=!p;
+  if(!p)p={id:uid(),name:c.name,nick:'',tags:[],facts:[],catchUpDays:0,lastContact:null,photo:null,created:todayISO()};
+  if(c.nick&&!p.nick)p.nick=c.nick;
+  if(c.bday&&!p.birthday)p.birthday=bdayStr(c.bday);
+  if(group&&!(p.tags||[]).includes(group))p.tags=[...(p.tags||[]),group];
+  p.facts=p.facts||[];
+  for(const[k,v]of c.facts){if(!v)continue;const f=p.facts.find(f=>f.k.toLowerCase()===k.toLowerCase());if(!f)p.facts.push({k,v});else if(!f.v.includes(v))f.v+=', '+v}
+  if(c.photo&&!p.photo){try{p.photo=await resizeImg(await(await fetch(c.photo)).blob(),600)}catch(e){}}
+  await put('people',p);return isNew;
+}
+function sheet(inner){const ov=document.createElement('div');ov.className='ov';ov.innerHTML=`<div class="sheet glass"><div class="grab"></div>${inner}</div>`;document.body.appendChild(ov);const close=()=>{ov.classList.add('closing');setTimeout(()=>ov.remove(),280)};ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-x]'))close()});return{ov,close}}
+const hasPicker=()=>'contacts' in navigator&&'select' in navigator.contacts;
+function contactsHelp(){
+  const{ov,close}=sheet(`<div class="bar"><button data-x>Close</button><b>Import contacts</b><span style="width:52px"></span></div>
+  <div class="shero" style="display:block;color:var(--text)"><p style="margin:6px 2px 14px;color:var(--mut)">Bring in names, birthdays, addresses, phones, work, photos and related names (partner, kids). People you already have get the missing details filled in; nothing gets overwritten.</p></div>
+  ${hasPicker()?`<button class="pill primary" style="width:100%;justify-content:center;margin-bottom:10px" data-pickc>${I('users',18,2.2)} Choose from Contacts</button>`:''}
+  <button class="pill ${hasPicker()?'glass':'primary'}" style="width:100%;justify-content:center" data-pickvcf>${I('down',18,2.2)} Choose contact file (.vcf)</button>
+  <div class="card" style="margin-top:16px;padding:6px 16px">
+   <div class="fact" style="cursor:default"><span class="k">One person</span><span class="grow">In <b>Contacts</b>, open them → <b>Share Contact</b> → <b>Save to Files</b>. Then tap the button above and pick the file.</span></div>
+   <div class="fact" style="cursor:default"><span class="k">Many at once</span><span class="grow">In <b>Contacts</b> go to <b>Lists</b>, long-press a list (like All iCloud) → <b>Export</b> → <b>Save to Files</b>. You choose who to import on the next screen.</span></div>
+   <div class="fact" style="cursor:default"><span class="k">From a Mac</span><span class="grow">Contacts app → select people → <b>File → Export → Export vCard</b>, then AirDrop it to your phone.</span></div>
+  </div>
+  ${hasPicker()?'<div class="help" style="text-align:center">Choose from Contacts doesn’t include birthdays or photos. Use a contact file for those.</div>':''}`);
+  ov.querySelector('[data-pickvcf]').onclick=()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.vcf,.vcard,text/vcard,text/x-vcard,text/directory';inp.multiple=true;
+    inp.onchange=async()=>{let list=[];for(const f of inp.files)list=list.concat(parseVCF(await f.text()));if(!list.length){alert('No contacts found in that file.');return}close();setTimeout(()=>reviewImport(list),300)};inp.click()};
+  ov.querySelector('[data-pickc]')?.addEventListener('click',async()=>{try{const sup=await navigator.contacts.getProperties();const props=['name','tel','email','address','icon'].filter(p=>sup.includes(p));
+    const res=await navigator.contacts.select(props,{multiple:true});if(!res.length)return;
+    const list=res.map(r=>{const a=r.address&&r.address[0];const adr=a?[...(a.addressLine||[]),a.city,a.region,a.country].filter(Boolean).join(', '):'';const c={name:(r.name&&r.name[0]||'').trim(),facts:[['Phone',(r.tel||[]).slice(0,2).join(', ')],['Email',(r.email||[])[0]],['Address',adr]].filter(x=>x[1]),photo:r.icon&&r.icon[0]?URL.createObjectURL(r.icon[0]):null};return c}).filter(c=>c.name);
+    close();setTimeout(()=>reviewImport(list),300)}catch(e){alert('Couldn’t open Contacts: '+e.message)}});
+}
+function reviewImport(list){
+  list.sort((a,b)=>a.name.localeCompare(b.name));
+  const pre=list.length<=30;
+  const{ov,close}=sheet(`<div class="bar"><button data-x>Cancel</button><b>${list.length} contact${list.length>1?'s':''}</b><button class="save" data-go>Import</button></div>
+  ${list.length>8?`<label class="search glass" style="margin:8px 0">${I('search',18)}<input data-q type="search" placeholder="Search"></label>`:''}
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 4px"><span class="mut" data-count></span><button data-all style="font-size:14px;font-weight:600">${pre?'Select none':'Select all'}</button></div>
+  <div class="card" style="padding:2px 14px">${list.map((c,i)=>{const ex=byName(c.name);return`<label class="chk" data-row="${i}" data-name="${esc(c.name.toLowerCase())}"><input class="cb" type="checkbox" data-i="${i}" ${pre?'checked':''}><span class="grow" style="min-width:0"><span style="display:block;font-weight:600" dir="auto">${esc(c.name)}${ex?' <span class="chip" style="font-size:11px;padding:1px 8px;margin:0 0 0 4px">update</span>':''}</span><span class="mut ell" style="display:block" dir="auto">${esc(contactSummary(c))}</span></span></label>`}).join('')}</div>
+  <div class="fld" style="animation:none"><div class="fl">Add them to a group (optional)</div><div class="sugg tags">${[...new Set([...allTags(),'family','friends','uni','army','work'])].map(t=>`<button type="button" class="chip" data-g="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`);
+  const count=()=>{const n=ov.querySelectorAll('[data-i]:checked').length;ov.querySelector('[data-count]').textContent=n+' selected';ov.querySelector('[data-go]').textContent=n?'Import '+n:'Import'};count();
+  ov.addEventListener('change',count);
+  ov.querySelector('[data-q]')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();ov.querySelectorAll('[data-row]').forEach(r=>r.style.display=r.dataset.name.includes(q)?'':'none')});
+  ov.querySelector('[data-all]').onclick=e=>{const vis=[...ov.querySelectorAll('[data-row]')].filter(r=>r.style.display!=='none').map(r=>r.querySelector('input'));const on=!vis.every(i=>i.checked);vis.forEach(i=>i.checked=on);e.target.textContent=on?'Select none':'Select all';count()};
+  ov.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const was=b.classList.contains('on');ov.querySelectorAll('[data-g]').forEach(x=>x.classList.remove('on'));if(!was)b.classList.add('on')});
+  ov.querySelector('[data-go]').onclick=async e=>{const sel=[...ov.querySelectorAll('[data-i]:checked')].map(i=>list[+i.dataset.i]);if(!sel.length)return;const group=ov.querySelector('[data-g].on')?.dataset.g||'';
+    e.target.textContent='Importing…';let added=0,upd=0;for(const c of sel){if(await importContact(c,group))added++;else upd++}
+    close();toast(`${added} added${upd?`, ${upd} updated`:''}`,'users');if(route==='people'||route==='p'||route==='settings')render();else location.hash='#people'};
+}
+
 /* ---------- backup / calendar ---------- */
 async function shareOrDownload(name,text,type){
   const blob=new Blob([text],{type});const file=new File([blob],name,{type});
@@ -595,6 +695,7 @@ const ACT={
   edititem(d){itemForm(null,null,S.items.find(i=>i.id===d.id));return'nr'},
   addlink(d){linkForm(P(d.p));return'nr'},
   async rmlink(d){if(confirm('Remove this connection?'))await del('links',d.id)},
+  contacts(){contactsHelp();return'nr'},
   export(){exportBackup();return'nr'},
   import(){importBackup();return'nr'},
   ics(){exportICS();return'nr'},
