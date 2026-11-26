@@ -551,6 +551,13 @@ function choosePerson(title,then){
     onSave:async v=>{if(v.p)return then(v.p);if(v.n){const p={id:uid(),name:v.n,nick:'',tags:[],facts:[],catchUpDays:0,lastContact:null,photo:null,created:todayISO()};await put('people',p);return then(p.id)}return'Pick someone or type a name'}});
 }
 
+function pickFiles(accept,multiple){return new Promise(res=>{
+  const inp=document.createElement('input');inp.type='file';if(accept)inp.accept=accept;inp.multiple=!!multiple;
+  inp.style.cssText='position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(inp);
+  let done=false;const fin=()=>{if(done)return;done=true;const fs=[...(inp.files||[])];setTimeout(()=>inp.remove(),1000);res(fs)};
+  inp.addEventListener('change',fin);inp.addEventListener('input',fin);inp.addEventListener('cancel',()=>{done=true;inp.remove();res([])});
+  inp.click()})}
+function readText(f){return f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f)})}
 /* ---------- import from iPhone Contacts (vCard files + Contact Picker) ---------- */
 function decodeQP(s){const bytes=[];s=s.replace(/=\r?\n/g,'');for(let i=0;i<s.length;i++){if(s[i]==='='&&/^[0-9A-F]{2}$/i.test(s.substr(i+1,2))){bytes.push(parseInt(s.substr(i+1,2),16));i+=2}else bytes.push(s.charCodeAt(i))}return new TextDecoder().decode(new Uint8Array(bytes))}
 function vBday(v,params){const m=v.trim().match(/^(\d{4}|--)-?(\d{2})-?(\d{2})/);if(!m)return null;let y=m[1]==='--'?null:+m[1];if(y===1604||/X-APPLE-OMIT-YEAR/i.test(params))y=null;const d=+m[3],mo=+m[2];return d&&mo?{d,m:mo,y}:null}
@@ -624,8 +631,12 @@ function contactsHelp(){
    <div class="fact" style="cursor:default"><span class="k">From a Mac</span><span class="grow">Contacts app → select people → <b>File → Export → Export vCard</b>, then AirDrop it to your phone.</span></div>
   </div>
   ${hasPicker()?'<div class="help" style="text-align:center">Choose from Contacts doesn’t include birthdays or photos. Use a contact file for those.</div>':''}`);
-  ov.querySelector('[data-pickvcf]').onclick=()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.vcf,.vcard,text/vcard,text/x-vcard,text/directory';inp.multiple=true;
-    inp.onchange=async()=>{let list=[];for(const f of inp.files)list=list.concat(parseVCF(await f.text()));if(!list.length){alert('No contacts found in that file.');return}close();setTimeout(()=>reviewImport(list),300)};inp.click()};
+  ov.querySelector('[data-pickvcf]').onclick=async()=>{
+    const files=await pickFiles('.vcf,.vcard,text/vcard,text/x-vcard',true);if(!files.length)return;
+    toast('Reading '+(files.length>1?files.length+' files':files[0].name)+'…','book');
+    try{let list=[];for(const f of files)list=list.concat(parseVCF(await readText(f)));
+      if(!list.length){alert('No contacts found in that file. Make sure it’s a contact file (.vcf) exported from Contacts.');return}
+      close();setTimeout(()=>reviewImport(list),300)}catch(e){alert('Couldn’t read that file: '+e.message)}};
   ov.querySelector('[data-pickc]')?.addEventListener('click',async()=>{try{const sup=await navigator.contacts.getProperties();const props=['name','tel','email','address','icon'].filter(p=>sup.includes(p));
     const res=await navigator.contacts.select(props,{multiple:true});if(!res.length)return;
     const list=res.map(r=>{const a=r.address&&r.address[0];const adr=a?[...(a.addressLine||[]),a.city,a.region,a.country].filter(Boolean).join(', '):'';const c={name:(r.name&&r.name[0]||'').trim(),facts:[['Phone',(r.tel||[]).slice(0,2).join(', ')],['Email',(r.email||[])[0]],['Address',adr]].filter(x=>x[1]),photo:r.icon&&r.icon[0]?URL.createObjectURL(r.icon[0]):null};return c}).filter(c=>c.name);
@@ -656,9 +667,10 @@ async function shareOrDownload(name,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
 function exportBackup(){const data={app:'people',version:1,exported:new Date().toISOString()};STORES.forEach(s=>data[s]=S[s]);shareOrDownload('people-backup-'+todayISO()+'.json',JSON.stringify(data),'application/json')}
-function importBackup(){const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='people'||!Array.isArray(d.people))throw new Error('Not a People backup file');
+async function importBackup(){const fs=await pickFiles('.json,application/json',false);const f=fs[0];if(!f)return;
+  try{const d=JSON.parse(await readText(f));if(d.app!=='people'||!Array.isArray(d.people))throw new Error('Not a People backup file');
   if(!confirm(`Replace everything on this device with the backup from ${(d.exported||'').slice(0,10)} (${d.people.length} people, ${(d.memories||[]).length} memories)?`))return;
-  await wipe();for(const s of STORES)for(const o of d[s]||[])await put(s,o);toast('Backup restored');render()}catch(e){alert('Couldn’t import: '+e.message)}};inp.click()}
+  await wipe();for(const st of STORES)for(const o of d[st]||[])await put(st,o);toast('Backup restored');render()}catch(e){alert('Couldn’t import: '+e.message)}}
 function icsText(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
 function exportICS(){
   const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//People app//EN','CALSCALE:GREGORIAN'];
